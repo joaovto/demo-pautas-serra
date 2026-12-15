@@ -142,16 +142,20 @@ function edit(id=null,destination=null){
  const attachments=(t.files||[]).map(f=>({...f}));
  const removed=new Set();
  let cover=t.coverId||'',hideCover=!!t.hideCover;
- const comments=(t.comments||[]).map((c,i)=>linkedField('comment'+i,'Comentário · '+fmt(c.at)+(c.actor?' · '+c.actor:''),c.text,c.styles)).join(''); openForm(existing?'Editar cartão':'Novo cartão',
+ const comments=(t.comments||[]).map((c,i)=>linkedField('comment'+i,'Comentário · '+fmt(c.at)+(c.actor?' · '+c.actor:''),c.text,c.styles)).join('');
+ const discussion='<section class="wide" aria-labelledby="discussionTitle"><h3 id="discussionTitle">Briefing / Comentários</h3>'+
+  (t.brief?linkedField('brief','Texto inicial',t.brief,t.briefStyles):'')+
+  comments+linkedField('comment','Adicionar texto','')+'</section>';
+ openForm(existing?'Editar cartão':'Novo cartão',
   input('name','Título · tipo da peça antes dos dois-pontos','required maxlength="160" placeholder="STORY: Campanha de vacinação"',true)+
-  field('list','Lista','<select @>'+choices+'</select>',true)+linkedField('brief','Descrição / briefing',t.brief||'',t.briefStyles)+
+  field('list','Lista','<select @>'+choices+'</select>',true)+discussion+
   field('org','Secretaria solicitante','<select @><option value="">Selecione a secretaria</option>'+options([...new Set([...secretarias,...(t.org?[t.org]:[])])].sort((a,b)=>a.localeCompare(b,'pt-BR')),t.org)+'</select>')+input('person','Responsável atual','list="persons" maxlength="80"')+
   '<datalist id="persons">'+options(people,'')+'</datalist>'+input('due','Prazo da equipe','type="datetime-local"')+
   input('approved','Aprovação da assessoria','type="date" max="'+today()+'"')+
   '<details class="wide member-picker"><summary>Membros · crédito da produção</summary>'+checks+'</details>'+
   '<section class="wide"><h3>Etiquetas</h3><div id="cardLabels"></div><details id="labelOptions"><summary>Adicionar etiqueta</summary><div class="label-choices"></div><button type="button" id="createLabel">Nova etiqueta</button></details></section>'+
   '<section class="wide"><div class="linked-heading"><h3>Anexos</h3><button type="button" id="removeCover">Remover capa</button></div><div id="attachmentList"></div><label>Adicionar arquivos · até 25 MB cada<input type="file" name="files" multiple></label><div id="pendingMedia"></div></section>'+
-  '<section class="wide"><h3>Comentários</h3>'+comments+linkedField('comment','Novo comentário','')+'</section>'+
+
   (t.checklists||[]).map(l=>'<section class="wide"><h3>'+linkify(l.name)+'</h3><ul>'+l.items.map(i=>'<li>'+(i.done?'☑ ':'☐ ')+linkify(i.name)+'</li>').join('')+'</ul></section>').join('')+activitySection(t,!!existing),
   async v=>{
    if(!v.name.trim())return false;
@@ -165,8 +169,9 @@ function edit(id=null,destination=null){
    const task=structuredClone(t);
    move(task,list);
    if(el('form').dataset.membersEdited==='yes')task.manualMembers=true;
-   Object.assign(task,{labels,coverId:hideCover?'':coverId,hideCover,name:v.name.trim(),brief:v.brief,briefStyles:richStyles('brief'),org:v.org.trim(),due:v.due,person:v.person.trim(),
+   Object.assign(task,{labels,coverId:hideCover?'':coverId,hideCover,name:v.name.trim(),org:v.org.trim(),due:v.due,person:v.person.trim(),
     approved:v.approved,credits:[...document.querySelectorAll('.credit:checked')].map(c=>people[+c.value]),files:[...kept.map(f=>({...f,name:f.name.trim()})),...files]});
+   if(t.brief){task.brief=v.brief;task.briefStyles=richStyles('brief')}
    if(task.comments)task.comments=task.comments.map((c,i)=>({...c,text:v['comment'+i],...(c.styles||richStyles('comment'+i).length?{styles:richStyles('comment'+i)}:{})}));
    if(v.comment.trim())(task.comments??=[]).push({at:nowLocal(),actor:currentActor(),text:v.comment,styles:richStyles('comment')});
    if(task.person&&!state.people.includes(task.person))state.people.push(task.person);
